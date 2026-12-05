@@ -439,12 +439,24 @@ it('preserves scores on quit, rejects rejoining that match and resets only after
   gameAction(r, second.id, back, 3)
   expect(restoreLobby(r, 3)).toBe(false)
   expect(view(r, third.id, 3).game?.phase).toBe('game-over')
+  expect(view(r, third.id, 3).endedByQuit).toBe(false)
   gameAction(r, third.id, back, 4)
   expect(restoreLobby(r, 4)).toBe(true)
   expect(r).toMatchObject({code: 'ABC234', status: 'waiting', game: null})
   expect(r.matchId).not.toBe(r.id)
   join(r, person('Host'), 5)
   expect(r.members).toHaveLength(3)
+})
+
+it('projects a terminal quit as an abandoned match and clears the flag on lobby restoration', () => {
+  const r = full(2, false)
+  start(r, r.hostId, 0)
+  const [host, survivor] = r.members
+  quitGame(r, host.id, r.id, 1)
+  expect(view(r, survivor.id, 1)).toMatchObject({ endedByQuit: true, game: { phase: 'game-over' } })
+  gameAction(r, survivor.id, { type: 'return-lobby', matchId: r.id }, 2)
+  expect(restoreLobby(r, 2)).toBe(true)
+  expect(view(r, survivor.id, 2)).not.toHaveProperty('endedByQuit')
 })
 
 it('reveals ordered hands only between rounds, including the hand cleared on timeout', () => {

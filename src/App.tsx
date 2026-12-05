@@ -16,6 +16,8 @@ import { LoadingScreen } from './components/LoadingScreen'
 import { useLocalGame } from './hooks/useLocalGame'
 import { useAuth } from './auth/AuthProvider'
 import { roomCode } from './shared/multiplayer'
+import { ads } from './ads/service'
+import type { CompletedMatch } from './ads/service'
 function route() {
   const hash = location.hash
   const player = /^#\/player\/([a-z0-9_]+)$/.exec(hash)
@@ -72,6 +74,15 @@ function Application() {
   const local = useLocalGame()
   const auth = useAuth()
   const [current, setCurrent] = useState(route)
+  const identity = auth.user?.player.id ?? null
+  const practiceMatchId = local.game?.phase === 'game-over' && local.game.result
+    ? local.game.localMatchId : undefined
+  const practiceExit = useRef<string | undefined>(undefined)
+  const roomCompletion = useRef<{ code: string; playerId: string; matchId: string | null } | null>(null)
+  const homeArrival = useRef<{ match: CompletedMatch; playerId: string; offered: boolean } | null>(null)
+  const reportRoomCompletion = useCallback((code: string, playerId: string, matchId: string | null) => {
+    roomCompletion.current = { code, playerId, matchId }
+  }, [])
   const [startupDone, setStartupDone] = useState(() => route().page === 'rules')
   const finishStartup = useCallback(() => setStartupDone(true), [])
   useEffect(() => {
@@ -91,12 +102,31 @@ function Application() {
   useEffect(() => {
     const navigate = () => {
       const next = route()
-      if (JSON.stringify(next) !== JSON.stringify(current) && next.page !== 'game') navigation.start()
+      if (JSON.stringify(next) === JSON.stringify(current)) return
+      homeArrival.current = null
+      if (ads.enabled && next.page === 'home' && identity && !document.hidden) {
+        const completedRoom = roomCompletion.current
+        const practiceId = current.page === 'game' ? practiceExit.current ?? practiceMatchId : undefined
+        const onlineId = current.page === 'room' && completedRoom?.code === current.code?.toUpperCase() &&
+          completedRoom?.playerId === identity ? completedRoom.matchId : null
+        const match: CompletedMatch | null = practiceId ? { mode: 'practice', id: practiceId }
+          : onlineId ? { mode: 'multiplayer', id: onlineId } : null
+        if (match) homeArrival.current = { match, playerId: identity, offered: false }
+      }
+      if (current.page === 'game') practiceExit.current = undefined
+      if (current.page === 'room') roomCompletion.current = null
+      if (next.page !== 'game') navigation.start()
       setCurrent(next)
     }
     addEventListener('hashchange', navigate)
     return () => removeEventListener('hashchange', navigate)
-  }, [current, navigation.start])
+  }, [current, identity, navigation.start, practiceMatchId])
+  useEffect(() => {
+    if (!ads.enabled || auth.status !== 'ready' || !identity) return
+    ads.prepare()
+    window.addEventListener('online', ads.prepare)
+    return () => window.removeEventListener('online', ads.prepare)
+  }, [auth.status, current.page, identity])
   useEffect(() => {
     document.title = `YAYDU — ${current.page === 'tutorial' ? 'Tutorial' : current.page === 'game' ? 'Local practice' : current.page === 'room' ? 'Game room' : current.page === 'rules' ? 'How to play' : current.page === 'leaderboards' ? 'Leaderboards' : current.page === 'home' ? 'Lounge' : current.page === 'settings' ? 'Settings' : current.page === 'buddies' ? 'Buddies' : 'Your card table'}`
     if (previous.current !== current.page) {
@@ -126,7 +156,11 @@ function Application() {
   else if (!auth.user) content = <AccessPage invitation={invite} />
   else if (recovery) content = <RecoveryPage />
   else if (current.page === 'tutorial') content = <Tutorial />
-  else if (current.page === 'game') content = <GamePage local={local} />
+  else if (current.page === 'game') content = <GamePage local={local} returnHome={() => {
+    practiceExit.current = practiceMatchId
+    local.reset()
+    location.hash = '#/'
+  }} />
   else if (current.page === 'player')
     content = (
       <CareerProfile key={current.username} username={current.username} />
@@ -144,6 +178,7 @@ function Application() {
           code={roomCode(current.code)}
           onJoined={clearInvite}
           onExit={clearInvite}
+          onCompletedMatch={reportRoomCompletion}
         />
       )
     } catch {
@@ -154,7 +189,6 @@ function Application() {
       )
     }
   } else content = <DashboardPage />
-  const identity = auth.user?.player.id ?? null
   const previousIdentity = useRef(identity)
   useEffect(() => {
     if (startupDone && previousIdentity.current !== identity && auth.status === 'ready') navigation.start()
@@ -167,6 +201,19 @@ function Application() {
   const showStartup = !atGame && current.page !== 'rules' && (auth.status !== 'ready' || !startupDone)
   const showNavigation = !atGame && !showStartup && !!navigation.pending
   const covered = showStartup || showNavigation
+  useEffect(() => {
+    const arrival = homeArrival.current
+    if (arrival && arrival.playerId !== identity) homeArrival.current = null
+    if (!arrival || arrival.offered || arrival.playerId !== identity || covered ||
+        recovery || auth.status !== 'ready' || current.page !== 'home') return
+    arrival.offered = true
+    void ads.offerInterstitial(arrival.match, arrival.playerId, () =>
+      homeArrival.current === arrival && !document.hidden &&
+      (location.hash === '#/' || location.hash === '') &&
+      !!document.querySelector('.orientation-content:not([hidden]) .startup-content:not([hidden]) .lounge-home') &&
+      !(document.querySelector('[data-mobile-device]') && matchMedia('(orientation: portrait)').matches),
+    )
+  }, [auth.status, covered, current.page, identity, recovery])
   return (
     <MobileOrientation>
       <Layout page={current.page}>

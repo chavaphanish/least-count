@@ -32,8 +32,10 @@ import type { useLocalGame } from '../hooks/useLocalGame'
 
 export function GamePage({
   local,
+  returnHome,
 }: {
   local: ReturnType<typeof useLocalGame>
+  returnHome: () => void
 }) {
   const feedback=useFeedback()
   const auth = useAuth()
@@ -424,7 +426,7 @@ export function GamePage({
             setSelected([])
             send({ type: 'next-round' })
           }}
-          newGame={newGame}
+          returnHome={returnHome}
           quit={reset}
         />
       )}

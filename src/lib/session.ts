@@ -6,6 +6,7 @@ import type { GameState } from '../game/engine'
 
 export const SESSION_KEY = 'least-count:local-game:v1'
 export type SessionStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+export type LocalGame = GameState & { localMatchId?: string }
 
 function validCard(card: GameCard): boolean {
   return (
@@ -181,7 +182,7 @@ export function isSavedGame(value: unknown): value is GameState {
   }
 }
 
-export function loadSession(store: SessionStore): GameState | null {
+export function loadSession(store: SessionStore): LocalGame | null {
   const raw = store.getItem(SESSION_KEY)
   if (!raw) return null
   try {
@@ -194,7 +195,7 @@ export function loadSession(store: SessionStore): GameState | null {
   return null
 }
 
-export function saveSession(store: SessionStore, game: GameState | null) {
+export function saveSession(store: SessionStore, game: LocalGame | null) {
   if (game) store.setItem(SESSION_KEY, JSON.stringify(game))
   else store.removeItem(SESSION_KEY)
 }

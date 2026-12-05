@@ -8,6 +8,11 @@ All notable changes to YAYDU (`least-count`) are documented here.
 - Versions follow **Semantic Versioning (`MAJOR.MINOR.PATCH`)** under [AGENTS.md](AGENTS.md): PATCH for small fixes/UI adjustments, MINOR for features/medium functionality changes, and MAJOR for redesigns/architecture/breaking upgrades. Increment once per implementation task; documentation-only maintenance does not bump the application version. `package.json` carries the web version. The earlier `1.1.x` releases retain their recorded history.
 - Development before this scheme ran as a single `0.1.0` prototype and is summarized below by milestone.
 
+## 1.8.0 — 5 December 2026
+
+- Added optional Google H5 Games interstitials on the return to the Lounge after completed local and online games. Placements are independent per player, are deduplicated, and have a configurable five-minute default interval.
+- Production ads ship disabled. Activation requires an approved AdSense publisher and site, H5 Games Ads access, and a certified consent management platform.
+
 ## 1.7.11 — 26 November 2026
 
 - Removed the Career highlights heading from My Profile’s Overview tab.

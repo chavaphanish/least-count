@@ -15,7 +15,8 @@ import { PlayerHand } from '../components/PlayerHand'
 import { TurnAnimation } from '../components/TurnAnimation'
 import { useRoomCardMotion } from '../hooks/useRoomCardMotion'
 import { GameActivity } from '../components/GameActivity'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { ads } from '../ads/service'
 import { useAuth } from '../auth/AuthProvider'
 import { useRoom } from '../hooks/useRoom'
 import { playerFirstName } from '../shared/playerIdentity'
@@ -25,10 +26,12 @@ export function RoomPage({
   code,
   onJoined,
   onExit,
+  onCompletedMatch,
 }: {
   code: string
   onJoined: () => void
   onExit: () => void
+  onCompletedMatch: (code: string, playerId: string, matchId: string | null) => void
 }) {
   const auth = useAuth()
   const local = useRoom(code)
@@ -37,6 +40,20 @@ export function RoomPage({
   useGameplayLoading(!!room?.game)
   useGameFeedback(room?.game ? {scope:`room:${room.matchId ?? room.id}`,revision:room.revision,round:room.game.round,phase:room.game.phase,dropIds:room.game.latestDiscard.map(c=>c.id).join(','),localId:auth.user!.player.id,currentId:room.game.currentPlayerId,players:room.game.players,events:room.game.events,deadline:room.game.deadline,now,connected:connection==='live',reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches} : null)
   const id = auth.user!.player.id
+  const returningToRoom = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    if (!ads.enabled) return
+    // A restored lobby can arrive on the same broadcast that acknowledges
+    // the last player's return. Keep that player's completed match until Home.
+    if (room?.code === code && !room.game && returningToRoom.current === room.id) return
+    if (room?.game?.phase !== 'game-over') returningToRoom.current = null
+    const completed = room?.code === code && room.status === 'in-game' &&
+      room.game?.phase === 'game-over' && !!room.game.result &&
+      !(room.endedByQuit ?? !!room.quitters?.length) && !room.quitters?.includes(id) &&
+      room.members.some(member => member.id === id && !member.left)
+    onCompletedMatch(code, id, completed ? room.matchId ?? room.id : null)
+    if (completed && room.returned?.includes(id)) returningToRoom.current = room.id
+  }, [code, id, room, onCompletedMatch])
   const {
     motion: animation,
     move,
@@ -329,7 +346,10 @@ export function RoomPage({
               <div className="result-actions">
                 {error && <p role="alert">{error}</p>}
                 {g.phase === 'game-over' ? <button className="button button-primary" disabled={busy || connection !== 'live' || room.returned?.includes(id)}
-                  onClick={() => send({ type: 'return-lobby', matchId: room.matchId })}>{room.returned?.includes(id) ? 'Waiting for other players' : 'Return to Lobby'}</button> : <>
+                  onClick={() => {
+                    if (send({ type: 'return-lobby', matchId: room.matchId }))
+                      returningToRoom.current = room.id
+                  }}>{room.returned?.includes(id) ? 'Waiting for other players' : 'Return to Lobby'}</button> : <>
                   <p>{readyCount}/{required.length} Players Ready</p>
                   {host ? <button className="button button-primary" disabled={busy || connection !== 'live' || readyCount !== required.length}
                     onClick={() => send({ type: 'next-round', matchId: room.matchId, round: g.round })}>Start Round {g.round + 1}</button>
