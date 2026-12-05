@@ -6,6 +6,8 @@ The player-facing brand is **YAYDU**; the `least-count` repository, Worker, API 
 
 YAYDU is a responsive browser card game with a green felt table, local practice, and server-authoritative online rooms for 2–8 players.
 
+Post-game interstitials are disabled by default. See the [advertising setup and activation guide](docs/advertising.md) for Google H5 Games Ads, consent, and testing.
+
 **Accounts and multiplayer:** Guest sessions and local practice work without external authentication configuration; online guest rooms are disabled by default and require the existing Worker override. Verified email/password accounts, password recovery, and profile pictures require a Supabase project: follow [the step-by-step setup guide](docs/supabase-setup.md). These provider-dependent flows are tested with mocks here, not a live Supabase project. Version classification and the current-branch/PR workflow follow [AGENTS.md](AGENTS.md).
 
 **Three-step registration:** First/last names (English letters only), then username (8–20 letters/numbers) and email with server-side availability checks, then the existing password/confirmation step. Names and @usernames are public; email remains private. Invalid steps show one themed popup and clear only that step after dismissal. Existing accounts and legacy 8–24-character usernames remain compatible. Sign in by email or username using the same Supabase account/session system. Apply [the access-validation migration and rollout checks](docs/access-validation.md) before deploying this update; the [earlier identity rollout](docs/signup-identity.md) remains a prerequisite.

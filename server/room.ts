@@ -37,6 +37,7 @@ export type RoomRecord = {
   ready?: string[]
   returned?: string[]
   quitters?: string[]
+  endedByQuit?: boolean
   id: string
   code: string
   hostId: string
@@ -178,6 +179,7 @@ export function quitGame(r: RoomRecord, id: string, matchId: unknown, now: numbe
   const next = quitMatch(r.game, id, now, secureRandom)
   leave(r, id, now)
   r.quitters = [...new Set([...(r.quitters ?? []), id])]
+  if (next.phase === 'game-over') r.endedByQuit = true
   replaceGame(r, next, now)
 }
 
@@ -198,6 +200,7 @@ export function restoreLobby(r: RoomRecord, now: number) {
   delete r.ready
   delete r.returned
   delete r.quitters
+  delete r.endedByQuit
   delete r.hostTransfer
   r.matchId = crypto.randomUUID()
   transferHost(r, now)
@@ -273,6 +276,7 @@ export function start(
     r.members.map((m) => m.id),
   )
   r.status = 'in-game'
+  r.endedByQuit = false
   beginCareer(r, careerEnabled, now)
 }
 /** Waiting-room configuration shares the serialized/deduplicated socket action path. */
@@ -387,6 +391,7 @@ export function view(r: RoomRecord, id: string, now: number): RoomView {
     id: r.id,
     code: r.code,
     ...(g ? { matchId: r.matchId ?? r.id, ready: r.ready ?? [], requiredReady: requiredReady(r), returned: r.returned ?? [], quitters: r.quitters ?? [] } : {}),
+    ...(g?.phase === 'game-over' && { endedByQuit: r.endedByQuit ?? !!r.quitters?.length }),
     hostId: r.hostId,
     ...(r.hostTransfer ? { hostTransfer: { id: r.hostTransfer.id, fromId: r.hostTransfer.fromId, deadline: r.hostTransfer.deadline, eligibleIds: eligibleHosts(r, now).map(p => p.id) } } : {}),
     ...(r.hostChange ? { hostChange: { id: r.hostChange.id, playerId: r.hostChange.playerId, at: r.hostChange.at } } : {}),

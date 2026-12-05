@@ -5,14 +5,21 @@ import {
   isPlaying,
   resolveForcedDraw,
 } from '../game/engine'
-import type { Action, GameState } from '../game/engine'
+import type { Action } from '../game/engine'
 import { botView, chooseBotAction } from '../game/bot'
 import { loadSession, saveSession } from '../lib/session'
+import type { LocalGame } from '../lib/session'
+
+function identify(game: LocalGame): LocalGame {
+  if (typeof game.localMatchId !== 'string' || !game.localMatchId)
+    game.localMatchId = globalThis.crypto?.randomUUID?.()
+  return game
+}
 
 function restore() {
   try {
     const loaded = loadSession(window.sessionStorage)
-    const saved = loaded ? resolveForcedDraw(loaded) : null
+    const saved = loaded ? identify(resolveForcedDraw(loaded)) : null
     return saved &&
       isPlaying(saved) &&
       saved.deadline !== null &&
@@ -25,12 +32,12 @@ function restore() {
 }
 
 export function useLocalGame() {
-  const [game, setGame] = useState<GameState | null>(restore)
+  const [game, setGame] = useState<LocalGame | null>(restore)
   const ref = useRef(game)
   const [now, setNow] = useState(Date.now)
   const [error, setError] = useState('')
   const [canSave, setCanSave] = useState(true)
-  const commit = useCallback((next: GameState | null) => {
+  const commit = useCallback((next: LocalGame | null) => {
     ref.current = next
     setGame(next)
     setError('')
@@ -98,7 +105,7 @@ export function useLocalGame() {
       'Casey',
       'Taylor',
     ]
-    commit(createGame(names.slice(0, count)))
+    commit(identify(createGame(names.slice(0, count))))
     setNow(Date.now())
   }
   return { game, now, error, canSave, send, start, reset: () => commit(null) }

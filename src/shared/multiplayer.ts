@@ -140,6 +140,7 @@ export type RoomView = {
   requiredReady?: string[]
   returned?: string[]
   quitters?: string[]
+  endedByQuit?: boolean
   id: string
   code: string
   hostId: string
